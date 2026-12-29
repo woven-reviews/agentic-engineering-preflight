@@ -44,9 +44,10 @@ services:
 
   prestart:
     image: '${DOCKER_IMAGE_BACKEND?Variable not set}:${TAG-latest}'
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
+    # Runs the image the backend service builds. A second build of the same Dockerfile would
+    # race the backend's under podman-compose, which builds services in parallel and shares
+    # the uv cache mount between them ("Failed to write to the distribution cache").
+    pull_policy: never
     networks:
       - traefik-public
       - default

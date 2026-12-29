@@ -33,7 +33,8 @@ button only appear on a green check.
 
 ## If it doesn't come up
 
-- **Docker not running** — start Docker Desktop and retry.
+- **Docker not running** — start Docker Desktop and retry. Under podman, run
+  `podman machine start`.
 - **Port already in use** (5173, 8000, 5432, 8080, 80) — stop whatever's using it, or change the
   host port in `compose.override.yml`.
 - **Slow first build** — expected; let it finish once.
@@ -50,50 +51,77 @@ button only appear on a green check.
 
 Tear down with `docker compose down` (add `-v` to also drop the database volume).
 
-## Exporting session logs
+## Using podman
 
-`scripts/` has three mechanical extractors that turn an AI coding session into a readable
-markdown log (no LLM, no network — stdlib only). Run them from the repo root:
+No Docker? Podman works too, with nothing Docker-branded installed. Set it up once:
 
 ```bash
-python3 scripts/extract_session_log.py          # Claude Code sessions (~/.claude/projects/)
-python3 scripts/extract_codex_session_log.py    # Codex CLI sessions (~/.codex/sessions/)
-python3 scripts/extract_copilot_session_log.py  # GitHub Copilot CLI (~/.copilot/session-store.db)
+brew install podman podman-compose            # Linux: your package manager's podman and podman-compose
+podman machine init --cpus 4 --memory 8192    # macOS/Windows; the 2 GB default is too small
+podman machine start                          # again after every reboot
 ```
 
-By default each writes the most recent session for the current directory to
-`session_log.md` / `codex_session_log.md` / `copilot_session_log.md` in the repo root.
+On Linux you need podman 5 or newer. Ubuntu 24.04's podman 4.9 can't start the backend
+("generating dependency graph … not found in input list").
 
-Useful flags (all three scripts):
+Then run the preflight with `podman-compose` (it has no `watch`, so use `up --build`):
 
-- `--all` — one file per session (`session_log_<id>.md`, etc.).
-- `--strict` — only sessions started in *this exact directory*; skips the parent-dir walk
-  and the "newest session anywhere" fallback, so you never accidentally export an unrelated
-  project's transcript.
-- `--output DIR` — write to `DIR` instead of the repo root (or `--output -` for stdout).
-- a session id (or unique prefix) — export just that one session.
+```bash
+podman-compose up --build
+```
 
-Source-specific flags: the Codex extractor takes `--sessions-root DIR` and the Copilot
-extractor takes `--db PATH` to point at a non-default session store.
+Check the same three URLs as above. Tear down with `podman-compose down` (add `--volumes` to
+also drop the database volume).
 
-Pasted images can't be read mechanically, so the extractors dump each one to a temp file and
-leave a `[Image dumped to … — description pending]` marker in the log. The harness shortcuts
-below do a follow-up pass that replaces those markers with a short image description; running
-the scripts directly leaves the markers in place.
+On Linux with rootless podman, the local Traefik proxy needs podman's API socket and
+permission to publish port 80. Before `up --build`:
 
-### From inside your AI harness
+```bash
+systemctl --user enable --now podman.socket
+export DOCKER_SOCKET="$XDG_RUNTIME_DIR/podman/podman.sock"
+sudo sysctl net.ipv4.ip_unprivileged_port_start=80
+```
 
-Each tool ships a shortcut so you can export without leaving the session:
+## Session log extraction
 
-- **Claude Code** — run the `/extract-claude-session-logs` slash command
-  (`.claude/commands/extract-claude-session-logs.md`). Defaults to `--all`; append any of the
-  flags above, e.g. `/extract-claude-session-logs --strict`.
-- **Codex** — invoke the `extract-codex-session-logs` skill (as `$extract-codex-session-logs`
-  or from the skills UI; see `.agents/skills/extract-codex-session-logs/`).
-- **GitHub Copilot** — invoke the `extract-copilot-session-logs` skill (as
-  `$extract-copilot-session-logs` or from the skills UI; see
-  `.agents/skills/extract-copilot-session-logs/`).
+For manual export, install the same revision into a virtual environment named
+`.session-log-venv` in the repository root. This needs Python 3.11+. A virtual
+environment avoids the `externally-managed-environment` error that pip gives on
+Homebrew Python and recent Debian or Ubuntu. Git ignores the folder.
 
-Each shortcut runs its extractor with `--all` and passes through extra args like `--strict`
-or `--output DIR`.
+macOS and Linux:
 
+```bash
+python3 -m venv .session-log-venv
+.session-log-venv/bin/python -m pip install "session-log-extractors @ git+https://github.com/woven-reviews/session-log-extractors.git@v0.1.3"
+.session-log-venv/bin/python scripts/extract_claude_session_log.py --all
+```
+
+Windows (PowerShell or Command Prompt; use `python` instead of `py -3` if you
+don't have the `py` launcher):
+
+```bat
+py -3 -m venv .session-log-venv
+.session-log-venv\Scripts\python.exe -m pip install "session-log-extractors @ git+https://github.com/woven-reviews/session-log-extractors.git@v0.1.3"
+.session-log-venv\Scripts\python.exe scripts\extract_claude_session_log.py --all
+```
+
+If `python3 --version` (Windows: `py -3 --version`) is older than 3.11, install a
+newer Python first. The Claude command and the Codex and Copilot skills use this
+virtual environment.
+
+Version 0.1.3 automatically selects only sessions belonging to this Git repository,
+including checkout subdirectories and registered linked worktrees. Ancestor
+directories (such as your home), separate clones, and nested repositories are
+excluded. `--strict` narrows this to the exact checkout root. No matches is an
+error; do not broaden the search. Existing exports are not cleaned up automatically;
+upload only files reported by the current run.
+
+The existing three `scripts/extract_*_session_log.py` paths delegate to the
+library. Exports are JSON only, with images inline. Upload only those JSON
+files to Qualified, without hand editing or an image description pass. Markdown
+logs are no longer used, so there's nothing else to upload. Use `--help` for options,
+including `--tool-result-bytes N` to override the 4096-byte default (negative
+for unlimited). `--help` shows the library's own default of 8192; this repo's
+scripts apply 4096 unless you pass `--tool-result-bytes`. Markdown export and the old `--no-raw` and
+`--raw-tool-result-bytes` options are retired.

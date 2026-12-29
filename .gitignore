@@ -4,3 +4,6 @@ node_modules/
 frontend/dist/
 *.pyc
 .env.local
+
+# Manual session log export (see README.md)
+.session-log-venv

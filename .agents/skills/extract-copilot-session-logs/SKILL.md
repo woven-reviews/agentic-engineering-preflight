@@ -1,54 +1,39 @@
 ---
 name: extract-copilot-session-logs
-description: Manual-only helper for exporting all GitHub Copilot CLI session logs for the python_rfp_manager repo by running scripts/extract_copilot_session_log.py with --all, then replacing dumped-image markers with brief image descriptions. Use only when explicitly invoked as $extract-copilot-session-logs or selected from the skills UI.
+description: Manual-only JSON export of Copilot session logs for this rfp_monster_python checkout. Use only when explicitly invoked.
 ---
 
 # Extract Copilot Session Logs
 
-Run the Copilot session-log extractor for every Copilot CLI session associated with the `python_rfp_manager` app repo, then describe any pasted images that were dumped by the extractor.
+This uses the virtual environment `.session-log-venv` in the repo root, set up
+as described under "Session log extraction" in README.md. If its Python is
+missing (`.session-log-venv/bin/python`, or `.session-log-venv\Scripts\python.exe`
+on Windows), stop and tell the user to follow those README steps; do not install
+the library yourself.
 
-1. Set the command working directory to the `python_rfp_manager` repo root, the directory containing `scripts/extract_copilot_session_log.py`.
+1. Resolve the current Git root with `git rev-parse --show-toplevel`. Verify its basename starts with `rfp_monster_python`; otherwise stop and report that no assessment clone was found. Set the command working directory to that root, containing `scripts/extract_copilot_session_log.py`.
 2. Run:
 
 ```bash
-python3 scripts/extract_copilot_session_log.py --all
+.session-log-venv/bin/python scripts/extract_copilot_session_log.py --all
 ```
 
-3. If the user supplied extra arguments after invoking the skill, append them after `--all`. Common supported arguments are `--output DIR`, `--db PATH`, and `--strict` (only export sessions started in this exact directory — no parent/descendant cwd overlap, no newest-anywhere fallback).
-4. Record the files written from the command output, then complete the image description pass below before sending the final report.
+On Windows, use `.session-log-venv\Scripts\python.exe` in place of
+`.session-log-venv/bin/python`.
 
-## Image Description Pass
+Version 0.1.3 selects sessions from this repository, including subdirectories
+and registered linked worktrees, and excludes ancestor and unrelated directories.
+Use `--strict` only to restrict selection to the exact checkout root.
 
-The extractor is mechanical and cannot describe images itself. When a pasted image is present and the image file is available, it dumps the image to a temp file and writes this stable marker into the generated markdown:
+If the user supplied extra arguments, append them after `--all`. Use `--output DIR`,
+`--strict`, or `--tool-result-bytes N` (default 4096; negative for unlimited).
+`--help` shows the library's own default of 8192, but this repo's script applies 4096.
+If no matching sessions are found, stop and report that; do not broaden the search.
+If the command exits 1 but some files were written, report which sessions were
+written and which were skipped (the `skip` lines), and still tell the user to
+upload the files that were written.
 
-```markdown
-[Image dumped to `<path>` — description pending]
-```
-
-After extraction, inspect the generated `copilot_session_log_*.md` files that were just written. For every dumped-image marker line:
-
-1. Extract the image path between the backticks.
-2. Inspect that local image with an image-capable viewer/tool.
-3. Replace every occurrence of that same marker in the generated markdown with:
-
-```markdown
-[Image: <one- or two-sentence description>. Text: <visible text in the image, or "none">]
-```
-
-Use the same replacement for repeated occurrences of the same image, such as one in the summary and one in the full detail. Keep descriptions brief and factual. Include only text that is visibly present in the image.
-
-Also scan for unresolved image references, which indicate Copilot recorded an image mention but no readable source file path:
-
-```markdown
-[Image referenced as `<name>` — source file unavailable; description pending]
-```
-
-and raw inline Copilot tokens:
-
-```markdown
-[image: <name>]
-```
-
-If either unresolved form is present, do not claim image descriptions are complete. Report exactly which logs still contain unresolved image references and that descriptions could not be generated for those references in this run.
-
-If image inspection is not available, do not silently leave the task as complete. Report that pending image markers were found and image descriptions could not be generated in this run.
+Report the `copilot_session_log_raw_<session-id>.json` files written and tell the
+user to upload only these JSON files to Qualified. Markdown logs are no longer
+used, so there's nothing else to upload. Images are already inline. Do not hand
+edit JSON or perform an image description pass.

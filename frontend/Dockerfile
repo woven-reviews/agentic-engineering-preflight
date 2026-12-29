@@ -1,6 +1,6 @@
 # Stage 0, "deps-stage": install deps and bring in the source. Shared by the
 # dev server and the production build.
-FROM oven/bun:1 AS deps-stage
+FROM docker.io/oven/bun:1 AS deps-stage
 
 WORKDIR /app
 
@@ -29,7 +29,7 @@ RUN bun run build
 
 
 # Stage 1, based on Nginx, to have only the compiled app, ready for production with Nginx
-FROM nginx:1
+FROM docker.io/library/nginx:1
 
 COPY --from=build-stage /app/frontend/dist/ /usr/share/nginx/html
 

@@ -33,7 +33,8 @@ button only appear on a green check.
 
 ## If it doesn't come up
 
-- **Docker not running** — start Docker Desktop and retry.
+- **Docker not running** — start Docker Desktop and retry. Under podman, run
+  `podman machine start`.
 - **Port already in use** (5173, 8000, 5432, 8080, 80) — stop whatever's using it, or change the
   host port in `compose.override.yml`.
 - **Slow first build** — expected; let it finish once.
@@ -49,6 +50,34 @@ button only appear on a green check.
   ```
 
 Tear down with `docker compose down` (add `-v` to also drop the database volume).
+
+## Using podman
+
+No Docker? Podman works too, with nothing Docker-branded installed. Set it up once:
+
+```bash
+brew install podman podman-compose            # Linux: your package manager's podman and podman-compose
+podman machine init --cpus 4 --memory 8192    # macOS/Windows; the 2 GB default is too small
+podman machine start                          # again after every reboot
+```
+
+Then run the preflight with `podman-compose` (it has no `watch`, so use `up --build`):
+
+```bash
+podman-compose up --build
+```
+
+Check the same three URLs as above. Tear down with `podman-compose down` (add `--volumes` to
+also drop the database volume).
+
+On Linux with rootless podman, the local Traefik proxy needs podman's API socket and
+permission to publish port 80. Before `up --build`:
+
+```bash
+systemctl --user enable --now podman.socket
+export DOCKER_SOCKET="$XDG_RUNTIME_DIR/podman/podman.sock"
+sudo sysctl net.ipv4.ip_unprivileged_port_start=80
+```
 
 ## Session log extraction
 

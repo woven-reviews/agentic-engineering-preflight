@@ -1,7 +1,7 @@
 services:
 
   db:
-    image: postgres:18
+    image: docker.io/library/postgres:18
     restart: always
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
@@ -20,7 +20,7 @@ services:
       - POSTGRES_DB=${POSTGRES_DB?Variable not set}
 
   adminer:
-    image: adminer
+    image: docker.io/library/adminer
     restart: always
     networks:
       - traefik-public
@@ -172,3 +172,5 @@ networks:
   traefik-public:
     # Allow setting it to false for testing
     external: true
+  # Services list `default` by name; podman-compose requires it declared ("missing networks: default").
+  default:

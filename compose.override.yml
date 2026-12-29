@@ -6,9 +6,15 @@ services:
   # etc. To enable it, update .env, set:
   # DOMAIN=localhost.tiangolo.com
   proxy:
-    image: traefik:3.6
+    image: docker.io/library/traefik:3.6
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
+      # The host's Docker API socket. Docker and podman machine (macOS, Windows) both serve it
+      # at the default; Linux rootless podman sets DOCKER_SOCKET (see README "Using podman").
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+    # SELinux (podman machine, Fedora, RHEL) otherwise blocks the container from the socket;
+    # a no-op where SELinux is off.
+    security_opt:
+      - label=disable
     ports:
       - "80:80"
       - "8090:8080"
@@ -89,7 +95,7 @@ services:
       WATCHFILES_FORCE_POLLING: "true"
 
   mailcatcher:
-    image: schickling/mailcatcher
+    image: docker.io/schickling/mailcatcher
     ports:
       - "1080:1080"
       - "1025:1025"

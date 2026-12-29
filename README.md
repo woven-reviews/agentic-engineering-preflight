@@ -61,6 +61,9 @@ podman machine init --cpus 4 --memory 8192    # macOS/Windows; the 2 GB default 
 podman machine start                          # again after every reboot
 ```
 
+On Linux you need podman 5 or newer. Ubuntu 24.04's podman 4.9 can't start the backend
+("generating dependency graph … not found in input list").
+
 Then run the preflight with `podman-compose` (it has no `watch`, so use `up --build`):
 
 ```bash

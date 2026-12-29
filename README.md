@@ -50,50 +50,46 @@ button only appear on a green check.
 
 Tear down with `docker compose down` (add `-v` to also drop the database volume).
 
-## Exporting session logs
+## Session log extraction
 
-`scripts/` has three mechanical extractors that turn an AI coding session into a readable
-markdown log (no LLM, no network — stdlib only). Run them from the repo root:
+For manual export, install the same revision into a virtual environment named
+`.session-log-venv` in the repository root. This needs Python 3.11+. A virtual
+environment avoids the `externally-managed-environment` error that pip gives on
+Homebrew Python and recent Debian or Ubuntu. Git ignores the folder.
+
+macOS and Linux:
 
 ```bash
-python3 scripts/extract_session_log.py          # Claude Code sessions (~/.claude/projects/)
-python3 scripts/extract_codex_session_log.py    # Codex CLI sessions (~/.codex/sessions/)
-python3 scripts/extract_copilot_session_log.py  # GitHub Copilot CLI (~/.copilot/session-store.db)
+python3 -m venv .session-log-venv
+.session-log-venv/bin/python -m pip install "session-log-extractors @ git+https://github.com/woven-reviews/session-log-extractors.git@v0.1.3"
+.session-log-venv/bin/python scripts/extract_claude_session_log.py --all
 ```
 
-By default each writes the most recent session for the current directory to
-`session_log.md` / `codex_session_log.md` / `copilot_session_log.md` in the repo root.
+Windows (PowerShell or Command Prompt; use `python` instead of `py -3` if you
+don't have the `py` launcher):
 
-Useful flags (all three scripts):
+```bat
+py -3 -m venv .session-log-venv
+.session-log-venv\Scripts\python.exe -m pip install "session-log-extractors @ git+https://github.com/woven-reviews/session-log-extractors.git@v0.1.3"
+.session-log-venv\Scripts\python.exe scripts\extract_claude_session_log.py --all
+```
 
-- `--all` — one file per session (`session_log_<id>.md`, etc.).
-- `--strict` — only sessions started in *this exact directory*; skips the parent-dir walk
-  and the "newest session anywhere" fallback, so you never accidentally export an unrelated
-  project's transcript.
-- `--output DIR` — write to `DIR` instead of the repo root (or `--output -` for stdout).
-- a session id (or unique prefix) — export just that one session.
+If `python3 --version` (Windows: `py -3 --version`) is older than 3.11, install a
+newer Python first. The Claude command and the Codex and Copilot skills use this
+virtual environment.
 
-Source-specific flags: the Codex extractor takes `--sessions-root DIR` and the Copilot
-extractor takes `--db PATH` to point at a non-default session store.
+Version 0.1.3 automatically selects only sessions belonging to this Git repository,
+including checkout subdirectories and registered linked worktrees. Ancestor
+directories (such as your home), separate clones, and nested repositories are
+excluded. `--strict` narrows this to the exact checkout root. No matches is an
+error; do not broaden the search. Existing exports are not cleaned up automatically;
+upload only files reported by the current run.
 
-Pasted images can't be read mechanically, so the extractors dump each one to a temp file and
-leave a `[Image dumped to … — description pending]` marker in the log. The harness shortcuts
-below do a follow-up pass that replaces those markers with a short image description; running
-the scripts directly leaves the markers in place.
-
-### From inside your AI harness
-
-Each tool ships a shortcut so you can export without leaving the session:
-
-- **Claude Code** — run the `/extract-claude-session-logs` slash command
-  (`.claude/commands/extract-claude-session-logs.md`). Defaults to `--all`; append any of the
-  flags above, e.g. `/extract-claude-session-logs --strict`.
-- **Codex** — invoke the `extract-codex-session-logs` skill (as `$extract-codex-session-logs`
-  or from the skills UI; see `.agents/skills/extract-codex-session-logs/`).
-- **GitHub Copilot** — invoke the `extract-copilot-session-logs` skill (as
-  `$extract-copilot-session-logs` or from the skills UI; see
-  `.agents/skills/extract-copilot-session-logs/`).
-
-Each shortcut runs its extractor with `--all` and passes through extra args like `--strict`
-or `--output DIR`.
-
+The existing three `scripts/extract_*_session_log.py` paths delegate to the
+library. Exports are JSON only, with images inline. Upload only those JSON
+files to Qualified, without hand editing or an image description pass. Markdown
+logs are no longer used, so there's nothing else to upload. Use `--help` for options,
+including `--tool-result-bytes N` to override the 4096-byte default (negative
+for unlimited). `--help` shows the library's own default of 8192; this repo's
+scripts apply 4096 unless you pass `--tool-result-bytes`. Markdown export and the old `--no-raw` and
+`--raw-tool-result-bytes` options are retired.
